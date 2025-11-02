@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CV Reader — ATS</title>
+  <style>
+    :root{
+      --bg1:#071027;
+      --bg2:#071832;
+      --card: rgba(255,255,255,0.06);
+      --accent: #60a5fa;
+      --accent-2: #3b82f6;
+      --glass: rgba(255,255,255,0.04);
+      --text: #e6eef8;
+      --muted: #94a3b8;
+      --radius: 14px;
+      --success: #34d399;
+      --danger: #fb7185;
+      --warning: #f59e0b;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    body{margin:0;min-height:100vh;background:linear-gradient(160deg,var(--bg1),var(--bg2));color:var(--text);display:flex;align-items:center;justify-content:center;padding:18px;}
+    .app{width:100%;max-width:1200px;background:var(--card);backdrop-filter:blur(14px);border-radius:18px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,0.45);}
+    header{text-align:center;margin-bottom:16px}
+    h1{margin:0;font-size:20px;color:var(--accent);letter-spacing:0.2px}
+    p.lead{margin:6px 0 0;color:var(--muted);font-size:13px}
+    .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;padding:12px 6px}
+    input[type=file]{display:none}
+    .btn{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#021023;padding:10px 14px;border-radius:10px;border:none;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(96,165,250,0.12)}
+    .btn.ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,0.06);box-shadow:none}
+    .meta{color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:16px}
+    @media (max-width:1000px){ .grid{grid-template-columns:1fr} .left-col{order:2} .right-col{order:1} }
+    .card{background:var(--glass);border-radius:12px;padding:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);overflow:hidden}
+    .preview{min-height:300px;border-radius:8px;padding:10px;background:rgba(0,0,0,0.12);overflow:auto}
+    canvas{max-width:100%;height:auto;display:block}
+    .fields{display:flex;flex-direction:column;gap:8px}
+    .field{background:rgba(0,0,0,0.06);padding:10px;border-radius:8px;display:flex;flex-direction:column;gap:6px}
+    .field .label{font-weight:700;color:var(--accent);font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .field .value{color:var(--text);font-size:14px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{background:rgba(96,165,250,0.12);padding:6px 10px;border-radius:999px;font-size:13px;color:#dff3ff}
+    .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+    .scroll-pre{background:rgba(0,0,0,0.08);padding:10px;border-radius:8px;max-height:320px;overflow:auto;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', monospace;font-size:13px;color:var(--muted)}
+    .row{display:flex;gap:8px;flex-wrap:wrap}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .small{font-size:12px;color:var(--muted)}
+    .toast{position:fixed;right:16px;bottom:16px;background:#04202b;padding:8px 12px;border-radius:8px;color:#cdeffb;box-shadow:0 6px 18px rgba(0,0,0,0.6);opacity:0;transform:translateY(10px);transition:all .32s;z-index:999}
+    .toast.show{opacity:1;transform:translateY(0)}
+    .copy-btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:6px 8px;border-radius:8px;color:var(--muted);cursor:pointer}
+    .download-btn{background:transparent;border:1px dashed rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px;color:var(--muted);cursor:pointer}
+    .grade-wrap{display:flex;align-items:center;gap:12px}
+    .grade-badge{font-weight:800;font-size:20px;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#021023}
+    .grade-bar{height:12px;background:rgba(255,255,255,0.06);border-radius:999px;flex:1;overflow:hidden}
+    .grade-fill{height:100%;background:linear-gradient(90deg,var(--accent),#34d399);width:0%;transition:width .6s ease}
+    .breakdown{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+    .ok{color:var(--success)} .bad{color:var(--danger)} .warn{color:var(--warning)}
+    .inferred{font-size:12px;color:var(--muted);margin-left:8px}
+    .jd-box{width:100%;min-height:90px;border-radius:8px;padding:8px;border:1px solid rgba(255,255,255,0.04);background:rgba(0,0,0,0.06);color:var(--text)}
+    .suggestions{background:rgba(0,0,0,0.06);padding:10px;border-radius:8px;max-height:240px;overflow:auto}
+    /* responsive tweaks */
+    @media (max-width:520px){
+      h1{font-size:18px}
+      .controls{padding:10px}
+      .preview{min-height:220px}
+      .scroll-pre{max-height:220px}
+      .grid{gap:12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="CV Reader ATS Edition">
+    <header>
+      <h1>CV Reader — ATS</h1>
+      <p class="lead">ATS grading (0–10) · Job Description matching · Suggestions to reach 10/10</p>
+    </header>
+
+    <div class="controls">
+      <label class="btn" for="fileInput">Choose file</label>
+      <input id="fileInput" type="file" accept=".pdf,.docx,.doc,.txt" />
+      <button id="parseBtn" class="btn">Parse & Grade CV</button>
+      <div class="meta" id="detected">No file selected</div>
+      <div style="flex:1"></div>
+      <div class="actions">
+        <button id="downloadJson" class="btn ghost" title="Download parsed JSON">Download JSON</button>
+        <button id="downloadCsv" class="btn ghost" title="Download CSV">Download CSV</button>
+      </div>
+    </div>
+
+    <div class="grid" aria-live="polite">
+      <div class="left-col">
+        <div class="card">
+          <div class="section-title"><h3>Preview</h3><div class="small">Drag & drop supported</div></div>
+          <div id="preview" class="preview" aria-hidden="false">
+            <canvas id="pdfCanvas" style="display:none"></canvas>
+            <div id="docxHtml"></div>
+            <pre id="txtPreview" style="display:none;font-family:inherit;"></pre>
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <div class="section-title"><h3>Extracted Text</h3>
+            <div class="row">
+              <button id="copyText" class="copy-btn">Copy</button>
+            </div>
+          </div>
+          <div id="rawText" class="scroll-pre">(no text yet)</div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <div class="section-title"><h3>Job Description (paste here)</h3>
+            <div class="row"><button id="analyzeJD" class="btn ghost">Analyze JD</button></div>
+          </div>
+          <textarea id="jdInput" class="jd-box" placeholder="Paste job description / role text here (optional) — the reader will compute keyword coverage and give suggestions"></textarea>
+          <div style="height:8px"></div>
+          <div class="small">JD Keywords Found: <span id="jdCoverage" class="small">0%</span></div>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3>Parsed Information & ATS Grade</h3>
+            <div class="small">Tap copy to clipboard</div>
+          </div>
+
+          <div class="grade-wrap" style="margin-bottom:12px">
+            <div class="grade-badge" id="gradeBadge">0/10</div>
+            <div class="grade-bar" aria-hidden="true">
+              <div id="gradeFill" class="grade-fill" style="width:0%"></div>
+            </div>
+            <div id="gradePercent" class="small">0%</div>
+          </div>
+
+          <div class="fields" id="fields">
+            <div class="field">
+              <div class="label">Name <span id="nameConf" class="small"></span></div>
+              <div class="value" id="name">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#name">Copy</button><span id="nameInferred" class="inferred"></span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Email <span id="emailConf" class="small"></span></div>
+              <div class="value" id="email">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#email">Copy</button><span id="emailInferred" class="inferred"></span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Phone <span id="phoneConf" class="small"></span></div>
+              <div class="value" id="phone">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#phone">Copy</button><span id="phoneInferred" class="inferred"></span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Education <span id="eduConf" class="small"></span></div>
+              <div class="value" id="education">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#education">Copy</button><span id="eduInferred" class="inferred"></span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Experience (summary) <span id="expConf" class="small"></span></div>
+              <div class="value" id="experience">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#experience">Copy</button><span id="expInferred" class="inferred"></span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Skills <span id="skillsConf" class="small"></span></div>
+              <div class="chips" id="skills">—</div>
+              <div style="margin-top:6px"><button class="copy-btn" data-copy="#skills">Copy</button><span id="skillsInferred" class="inferred"></span></div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="section-title">
+            <h3>Grading Breakdown & Suggestions</h3>
+            <div class="row"><button id="improveBtn" class="btn ghost">Suggest Improvements</button></div>
+          </div>
+          <div class="breakdown" id="breakdown"></div>
+
+          <div style="height:12px"></div>
+
+          <div class="section-title">
+            <h3>Suggestions (how to reach 10/10)</h3>
+          </div>
+          <div class="suggestions" id="suggestions">(Run suggestions after parsing)</div>
+
+          <div style="height:12px"></div>
+
+          <div class="section-title">
+            <h3>Parsed JSON</h3>
+            <div class="row">
+              <button id="copyJson" class="copy-btn">Copy JSON</button>
+            </div>
+          </div>
+          <div class="scroll-pre" id="jsonOut">{ }</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.8.162/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.8/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4.0.2/dist/tesseract.min.js"></script>
+
+  <script>
+    // ---------- Utilities ----------
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const toastEl = document.getElementById('toast');
+    function toast(msg, ms=2600){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), ms); }
+
+    // Elements
+    const fileInput = document.getElementById('fileInput');
+    const parseBtn = document.getElementById('parseBtn');
+    const detected = document.getElementById('detected');
+    const previewEl = document.getElementById('preview');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    const docxHtml = document.getElementById('docxHtml');
+    const txtPreview = document.getElementById('txtPreview');
+    const rawTextEl = document.getElementById('rawText');
+    const jdInput = document.getElementById('jdInput');
+    const jdCoverageEl = document.getElementById('jdCoverage');
+    const analyzeJD = document.getElementById('analyzeJD');
+    const improveBtn = document.getElementById('improveBtn');
+
+    // grade UI
+    const gradeBadge = document.getElementById('gradeBadge');
+    const gradeFill = document.getElementById('gradeFill');
+    const gradePercent = document.getElementById('gradePercent');
+    const breakdownEl = document.getElementById('breakdown');
+    const jsonOut = document.getElementById('jsonOut');
+    const suggestionsEl = document.getElementById('suggestions');
+
+    let currentFile = null;
+    let rawText = '';
+    let lastParsed = null;
+    let lastJDKeywords = [];
+
+    // Canonical skill list (starter). You can extend this list.
+    const CANONICAL_SKILLS = [
+      'javascript','python','java','c++','c#','php','html','css','react','angular','vue','node.js','express','django','flask',
+      'sql','mysql','postgresql','mongodb','git','docker','kubernetes','aws','azure','gcp','machine learning','tensorflow','pytorch',
+      'data analysis','excel','matlab','r','bash','linux','rest api','graphql','testing','jest','mocha','ci/cd','security','research'
+    ];
+
+    // Drag & drop
+    previewEl.addEventListener('dragover', e=>{ e.preventDefault(); previewEl.style.outline='2px dashed rgba(96,165,250,0.18)'; });
+    previewEl.addEventListener('dragleave', e=>{ previewEl.style.outline='none'; });
+    previewEl.addEventListener('drop', e=>{ e.preventDefault(); previewEl.style.outline='none'; const f = e.dataTransfer.files && e.dataTransfer.files[0]; if(f){ fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); } });
+
+    fileInput.addEventListener('change', e=>{
+      const f = e.target.files && e.target.files[0];
+      if(!f) return;
+      currentFile = f;
+      detected.textContent = f.name;
+      previewFile(f);
+    });
+
+    // Preview & extraction with OCR fallback
+    async function previewFile(file){
+      clearPreview();
+      const type = (file.type || '').toLowerCase() || file.name.split('.').pop().toLowerCase();
+      if (file.name.match(/\.pdf$/i) || type === 'application/pdf') {
+        await renderPDF(file);
+        rawText = await extractTextFromPDF(file);
+        // OCR fallback if extracted text is too small
+        if (!rawText || rawText.trim().length < 60) {
+          toast('PDF appears scanned or text is sparse — running OCR fallback (first 3 pages)...');
+          const ocrText = await runPdfOcrFallback(file, 3); // limit pages for speed
+          rawText = (rawText + '\n\n' + ocrText).trim();
+        }
+      } else if (file.name.match(/\.docx$/i) || file.name.match(/\.doc$/i)) {
+        const html = await renderDocx(file);
+        docxHtml.innerHTML = html;
+        // attempt to preserve paragraphs order by reading textContent of elements in order
+        rawText = htmlToPlainText(html);
+      } else {
+        const t = await file.text();
+        txtPreview.style.display = 'block';
+        txtPreview.textContent = t.slice(0, 200000);
+        rawText = t;
+      }
+      rawTextEl.textContent = rawText || '(no text)';
+      lastParsed = null;
+    }
+
+    function clearPreview(){
+      pdfCanvas.style.display = 'none';
+      docxHtml.innerHTML = '';
+      txtPreview.style.display = 'none';
+      txtPreview.textContent = '';
+      rawTextEl.textContent = '(no text yet)';
+      rawText = '';
+      lastParsed = null;
+      jsonOut.textContent = '{ }';
+      resetUIFields();
+    }
+
+    async function renderPDF(file){
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 1.05 });
+        const canvas = pdfCanvas;
+        canvas.style.display = 'block';
+        const ctx = canvas.getContext('2d');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+      } catch(e){
+        console.error('renderPDF', e);
+      }
+    }
+
+    async function extractTextFromPDF(file){
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+        const maxPages = Math.min(pdf.numPages, 50);
+        let fullText = '';
+        for(let i=1;i<=maxPages;i++){
+          const page = await pdf.getPage(i);
+          // Use getTextContent to preserve reading order as best as possible
+          const content = await page.getTextContent();
+          // Map items into lines by their transform.y (coarse). This often helps keep order.
+          const items = content.items.map(it => ({str: it.str, transform: it.transform}));
+          // group by y coordinate (rounded)
+          const rows = {};
+          for (const it of items){
+            const y = Math.round(it.transform[5]);
+            rows[y] = rows[y] || [];
+            rows[y].push(it.str);
+          }
+          const sortedYs = Object.keys(rows).sort((a,b)=> b - a).reverse();
+          const pageLines = sortedYs.map(y => rows[y].join(' ')).join('\n');
+          fullText += pageLines + '\n\n';
+        }
+        return cleanText(fullText);
+      } catch(e){
+        console.error('extractTextFromPDF', e);
+        return '';
+      }
+    }
+
+    // OCR fallback on first N pages
+    async function runPdfOcrFallback(file, maxPages=3){
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+        const pages = Math.min(pdf.numPages, maxPages);
+        let ocrText = '';
+        for (let i=1;i<=pages;i++){
+          const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          // Run Tesseract on the canvas
+          try {
+            const { data: { text } } = await Tesseract.recognize(canvas, 'eng', { logger: m => {/* optional progress */} });
+            ocrText += text + '\n\n';
+          } catch(oerr){
+            console.error('Tesseract error', oerr);
+          }
+        }
+        return cleanText(ocrText);
+      } catch(e){
+        console.error('runPdfOcrFallback', e);
+        return '';
+      }
+    }
+
+    async function renderDocx(file){
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.convertToHtml({ arrayBuffer, includeDefaultStyleMap: false });
+        return result.value;
+      } catch(e){ console.error('renderDocx', e); return ''; }
+    }
+
+    function htmlToPlainText(html){
+      const div = document.createElement('div'); div.innerHTML = html;
+      // preserve block order by iterating childNodes
+      const pieces = [];
+      const walk = (node) => {
+        node.childNodes.forEach(n=>{
+          if (n.nodeType === Node.TEXT_NODE) {
+            const t = n.textContent.trim();
+            if (t) pieces.push(t);
+          } else if (n.nodeType === Node.ELEMENT_NODE) {
+            const tag = n.tagName.toLowerCase();
+            if (tag === 'p' || tag.startsWith('h') || tag === 'li' || tag==='div') {
+              const txt = n.innerText.trim();
+              if (txt) pieces.push(txt);
+            } else {
+              walk(n);
+            }
+          }
+        });
+      };
+      walk(div);
+      return cleanText(pieces.join('\n'));
+    }
+
+    function cleanText(text){
+      return String(text || '')
+        .replace(/\r/g,'')
+        .replace(/\u00A0/g,' ')
+        .replace(/[•‣◦]/g,' - ')
+        .replace(/\t/g,' ')
+        .replace(/ {2,}/g,' ')
+        .replace(/\n{3,}/g,'\n\n')
+        .trim();
+    }
+
+    // ---------- Parsing + inference + confidence ----------
+    function parseCV(text){
+      const normalized = String(text || '').trim();
+      const lines = normalized.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+
+      // Primary detection: scan top 8 lines (top-first)
+      const topN = Math.min(8, lines.length);
+      const topLines = lines.slice(0, topN);
+
+      // NAME detection (improved): look for title-like lines preferentially first
+      const nameDetected = detectNameFromTop(topLines, normalized);
+      let nameVal = nameDetected.value || '';
+      let nameConf = nameDetected.conf || 0;
+
+      // EMAIL detection
+      const emailMatch = (normalized.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []);
+      let emailVal = emailMatch[0] || '';
+      let emailConf = emailVal ? 1 : 0;
+      if (!emailVal) {
+        const inferred = inferEmailFromContext(normalized);
+        if (inferred) { emailVal = inferred; emailConf = 0.6; }
+      }
+
+      // PHONE detection
+      const phoneCandidates = normalized.match(/(\+?\d{1,3}[-.\s]?)?(\(?\d{2,4}\)?[-.\s]?)?[\d\s-]{6,14}\d/g) || [];
+      let phoneVal = '';
+      let phoneConf = 0;
+      if (phoneCandidates.length){
+        phoneVal = phoneCandidates.map(p=>p.trim()).sort((a,b)=>countDigits(b)-countDigits(a))[0] || '';
+        phoneConf = Math.min(1, countDigits(phoneVal)/11);
+        if (phoneConf > 0.95) phoneConf = 1;
+      } else {
+        const ctxPhone = inferPhoneFromContext(normalized);
+        if (ctxPhone) { phoneVal = ctxPhone; phoneConf = 0.5; }
+      }
+
+      // Sections: improved splitting using header indices
+      const sections = splitSectionsByHeaders(lines);
+
+      // Skills extraction using canonical list + fallback
+      let skills = [];
+      if (sections.skills && sections.skills.length) {
+        skills = extractSkillsFromBlock(sections.skills);
+      } else {
+        // fallback: scan entire text for skill tokens (substring matching to canonical)
+        skills = extractSkillsFromText(normalized);
+      }
+      const skillsConf = Math.min(1, skills.length/6);
+
+      // Education
+      const educationBlock = sections.education && sections.education.length ? sections.education : (findEducation(lines) ? [findEducation(lines)] : []);
+      const educationVal = educationBlock.length ? educationBlock.join(' | ') : '';
+      const eduConf = educationVal ? 0.92 : 0;
+
+      // Experience
+      const experienceBlock = sections.experience && sections.experience.length ? sections.experience : (findExperience(lines) ? [findExperience(lines)] : []);
+      const experienceVal = experienceBlock.length ? summarizeExperience(experienceBlock) : '';
+      const expConf = experienceVal ? 0.92 : 0;
+
+      // Name fallback: try NER-like heuristics near header or email line
+      if (!nameVal && emailVal){
+        const idx = lines.findIndex(l=> l.includes(emailVal));
+        if (idx > 0){
+          // pick up to two lines above email that look like a name
+          for (let k = Math.max(0, idx-2); k < idx; k++){
+            const candidate = lines[k].split(/[,\|]/)[0].trim();
+            if (candidate && isLikelyName(candidate)) { nameVal = candidate; nameConf = 0.55; break; }
+          }
+        }
+      }
+      // Another fallback: if docxHtml had <h1> or very large first element, we might have captured earlier; keep used heuristics
+
+      return {
+        name: { value: nameVal || '', confidence: round(nameConf) },
+        email: { value: emailVal || '', confidence: round(emailConf) },
+        phone: { value: phoneVal || '', confidence: round(phoneConf) },
+        education: { value: educationVal || '', confidence: round(eduConf) },
+        experience: { value: experienceVal || '', confidence: round(expConf) },
+        skills: { value: skills || [], confidence: round(skillsConf) },
+        fullText: normalized
+      };
+    }
+
+    // Helpers used above
+    function countDigits(s){ return (String(s).match(/\d/g)||[]).length; }
+    function round(n){ return Math.round((n||0)*100)/100; }
+
+    // Name heuristics
+    function detectNameFromTop(topLines, fullText){
+      // We try several heuristics in order:
+      // 1) H1-like or single top line that is 2-4 words, TitleCase or UPPERCASE and not a header
+      // 2) If first line contains only alphabets and spaces and <= 4 words and not contain keywords
+      // 3) If doc shows "Name: ..." pattern
+      const nameLabels = ['name','candidate','applicant'];
+      for (const l of topLines){
+        const clean = l.replace(/[,|•·–—]/g,' ').trim();
+        if (!clean) continue;
+        // skip lines containing emails/phones/addresses or keywords
+        if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(clean)) continue;
+        if (/\d/.test(clean) && clean.length < 4) continue;
+        if (/\b(address|contact|phone|email|linkedin|github|cv|resume|objective|profile|summary)\b/i.test(clean)) continue;
+        const words = clean.split(/\s+/);
+        if (words.length >=2 && words.length <= 4) {
+          // TitleCase check
+          const titleCase = words.filter(w=>/^[A-Z][a-z]+$/.test(w)).length === words.length;
+          const upperCase = /^[A-ZÀ-ÖØ-Ý][A-ZÀ-ÖØ-Ý\s'\-]+$/.test(clean);
+          if (titleCase) return { value: clean, conf: 0.96 };
+          if (upperCase) return { value: properCase(clean), conf: 0.98 };
+          // If mixed case but looks like a name (no digits, no emails), give medium confidence
+          if (/^[A-Za-z'\- ]+$/.test(clean)) return { value: clean, conf: 0.7 };
+        }
+        // pattern "Name: John Doe"
+        const m = clean.match(/(?:name[:\s\-]+)([A-Z][A-Za-z'\-]+\s+[A-Z][A-Za-z'\-]+)/i);
+        if (m) return { value: m[1].trim(), conf: 0.95 };
+      }
+      // extra attempt: first heading in docxHtml if present (h1/h2)
+      const h1 = docxHtml.querySelector && (docxHtml.querySelector('h1') || docxHtml.querySelector('h2'));
+      if (h1 && h1.innerText.trim()){
+        const txt = h1.innerText.trim().split(/\n/)[0];
+        if (isLikelyName(txt)) return { value: txt.trim(), conf: 0.95 };
+      }
+      return { value:'', conf:0 };
+    }
+
+    function isLikelyName(s){
+      if (!s) return false;
+      if (/\d/.test(s)) return false;
+      const words = s.trim().split(/\s+/);
+      if (words.length < 2 || words.length > 5) return false;
+      const capCount = words.filter(w=>/^[A-Z][a-z]+$/.test(w)).length;
+      return capCount >= Math.max(1, Math.floor(words.length/1.5));
+    }
+
+    function properCase(str){
+      return str.split(/\s+/).map(w=> w.length>1 ? w[0].toUpperCase()+w.slice(1).toLowerCase():w).join(' ');
+    }
+
+    // Improved section splitting: find lines that are headings and slice ranges
+    function splitSectionsByHeaders(lines){
+      // we identify heading lines by:
+      // - lines that match known header keywords
+      // - OR short uppercase lines (ALL CAPS)
+      const headersMap = {
+        'skills': ['skills','technical skills','expertise','proficiencies','technical competencies'],
+        'experience': ['experience','work experience','employment','professional experience','work history'],
+        'education': ['education','academic','qualifications','education & qualifications','education/qualifications'],
+        'projects': ['projects','personal projects','portfolio'],
+        'certifications': ['certifications','licenses'],
+        'awards': ['awards','honors','achievements']
+      };
+      // build a list of heading indices
+      const headingIndices = [];
+      for (let i=0;i<lines.length;i++){
+        const l = lines[i].trim();
+        const low = l.toLowerCase().replace(':','').trim();
+        // exact match to headers
+        for (const key of Object.keys(headersMap)){
+          if (headersMap[key].some(h=> low === h || low.startsWith(h+' ') || low.includes(h+':') )) {
+            headingIndices.push({ index: i, key, title: l });
+          }
+        }
+        // uppercase short lines (likely headings)
+        if (/^[A-Z0-9\-\s]{2,40}$/.test(l) && l === l.toUpperCase() && l.length < 40 && l.split(' ').length < 6) {
+          // try to guess which key it maps to by keywords
+          for (const key of Object.keys(headersMap)){
+            if (headersMap[key].some(h=> l.toLowerCase().includes(h))) { headingIndices.push({ index: i, key, title: l }); break; }
+          }
+        }
+      }
+      // sort by index
+      headingIndices.sort((a,b)=>a.index - b.index);
+      // build sections by slicing between headings
+      const sections = {};
+      // default fallback keys
+      Object.keys(headersMap).forEach(k => sections[k] = []);
+      if (headingIndices.length === 0) {
+        // No explicit headings, try to find sections by keyword spans
+        // fallback: gather near lines with degree keywords for education etc.
+        sections.education = findEducation(lines) ? [findEducation(lines)] : [];
+        const exp = findExperience(lines);
+        sections.experience = exp ? [exp] : [];
+        // skills by matching lists or canonical
+        const s = extractSkillsFromText(lines.join('\n'));
+        sections.skills = s.length ? s : [];
+        return sections;
+      }
+      for (let hi = 0; hi < headingIndices.length; hi++){
+        const start = headingIndices[hi].index + 1;
+        const key = headingIndices[hi].key;
+        const end = (hi + 1 < headingIndices.length) ? headingIndices[hi+1].index : lines.length;
+        const block = lines.slice(start, end).filter(Boolean);
+        if (block.length) sections[key] = (sections[key] || []).concat(block);
+      }
+      // If some sections empty, try fallbacks
+      if (!sections.skills || sections.skills.length===0) {
+        const s = extractSkillsFromText(lines.join('\n'));
+        if (s.length) sections.skills = s;
+      }
+      if ((!sections.experience || sections.experience.length===0) && findExperience(lines)) sections.experience = [findExperience(lines)];
+      if ((!sections.education || sections.education.length===0) && findEducation(lines)) sections.education = [findEducation(lines)];
+      return sections;
+    }
+
+    function extractSkillsFromBlock(block){
+      const all = Array.isArray(block) ? block.join(' ') : String(block);
+      // split by commas, newlines, bullets and filter
+      const items = all.split(/[\n,;|\/·•—]/).map(s=>s.trim()).filter(Boolean);
+      // attempt to canonicalize: map substrings to canonical list
+      const found = [];
+      const lowerAll = all.toLowerCase();
+      // first map by known canonical skills
+      CANONICAL_SKILLS.forEach(skill => {
+        if (lowerAll.includes(skill.toLowerCase())) found.push(skill);
+      });
+      // also include explicit items that look like skills (short tokens)
+      items.forEach(i=>{
+        if (i.length <= 40 && i.split(' ').length <= 4 && !/\b(degree|university|experience|company|year|manager|intern)\b/i.test(i)){
+          // avoid duplicates
+          if (!found.some(f=> f.toLowerCase() === i.toLowerCase())) found.push(i);
+        }
+      });
+      return [...new Set(found)].slice(0,60);
+    }
+
+    function extractSkillsFromText(text){
+      const lower = text.toLowerCase();
+      const found = [];
+      CANONICAL_SKILLS.forEach(skill=>{
+        if (lower.includes(skill.toLowerCase())) found.push(skill);
+      });
+      // also catch technology short forms like 'node' -> node.js
+      if (lower.includes('node ') || lower.includes('node.js')) { if (!found.includes('node.js')) found.push('node.js'); }
+      // fallback: comma-separated short lists
+      const lists = text.match(/(?:[A-Za-z#+\.\-]{2,}\s*,\s*){3,}[A-Za-z#+\.\-]{2,}/g) || [];
+      lists.forEach(list=>{
+        list.split(',').map(s=>s.trim()).forEach(token=>{
+          if (token && token.length < 40 && !found.some(f=>f.toLowerCase()===token.toLowerCase())) found.push(token);
+        });
+      });
+      return [...new Set(found)].slice(0,60);
+    }
+
+    function findEducation(lines){
+      const found = lines.filter(l=> /(bsc|b\.sc|msc|m\.sc|mba|phd|doctor|university|college|degree|diploma|secondary school|high school|graduat)/i.test(l));
+      return found.slice(0,6).join(' | ') || '';
+    }
+
+    function findExperience(lines){
+      // prefer lines with year ranges or 'at company' patterns or job titles
+      const withYears = lines.filter(l=> /\b(19|20)\d{2}\b/.test(l));
+      if (withYears.length) return withYears.slice(0,8).join(' | ');
+      const roles = lines.filter(l=> /\b(manager|engineer|developer|intern|consultant|analyst|director|officer|teacher|nurse|researcher|scientist|assistant)\b/i.test(l));
+      if (roles.length) return roles.slice(0,8).join(' | ');
+      // fallback: paragraphs that include 'worked' or 'responsible'
+      const worked = lines.filter(l=> /\b(worked|responsible|achieved|achievements|led|managed|implemented)\b/i.test(l));
+      return worked.slice(0,8).join(' | ') || '';
+    }
+
+    function summarizeExperience(block){
+      const arr = Array.isArray(block)? block : String(block).split(/\n/);
+      return arr.filter(Boolean).slice(0,8).join(' | ');
+    }
+
+    // Inference helpers
+    function inferEmailFromContext(text){ const m = text.match(/email\s*[:\-]\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i); return m ? m[1] : ''; }
+    function inferPhoneFromContext(text){ const m = text.match(/(?:phone|mobile|tel|telephone)\s*[:\-]?\s*(\+?\d[\d\s\-\(\)]{6,}\d)/i); return m ? m[1] : ''; }
+
+    // ---------- ATS grading + JD matching ----------
+    // Rubric weights sum to 10 (we implement JD coverage as bonus up to +1)
+    function gradeParsed(parsed, jdCoveragePercent=0){
+      // Field weights
+      const w = { name:2, email:1, phone:1, education:2, experience:3, skills:1 };
+      const scores = {};
+      scores.name = (parsed.name.confidence || 0) * w.name;
+      scores.email = (parsed.email.confidence || 0) * w.email;
+      scores.phone = (parsed.phone.confidence || 0) * w.phone;
+      scores.education = (parsed.education.confidence || 0) * w.education;
+      scores.experience = (parsed.experience.confidence || 0) * w.experience;
+      scores.skills = Math.min((parsed.skills.confidence || 0), 1) * w.skills;
+      // raw total
+      const raw = Object.values(scores).reduce((a,b)=>a+b,0);
+      // JD bonus: scale jdCoveragePercent (0-100) to 0-1 added
+      const jdBonus = Math.min(1, Math.max(0, jdCoveragePercent/100));
+      let total = Math.round((Math.min(10, raw + jdBonus) + Number.EPSILON) * 10) / 10;
+      const percent = Math.round((total/10)*100);
+      return { scores, total, percent, jdBonus: Math.round(jdBonus*100)/100 };
+    }
+
+    // ---------- UI display ----------
+    function displayParsedWithGrade(parsed, jdCoverage=0){
+      lastParsed = parsed;
+      $('#name').textContent = parsed.name.value || '—';
+      $('#email').textContent = parsed.email.value || '—';
+      $('#phone').textContent = parsed.phone.value || '—';
+      $('#education').textContent = parsed.education.value || '—';
+      $('#experience').textContent = parsed.experience.value || '—';
+      // confidences
+      $('#nameConf').textContent = parsed.name.confidence ? `conf ${parsed.name.confidence}` : '';
+      $('#emailConf').textContent = parsed.email.confidence ? `conf ${parsed.email.confidence}` : '';
+      $('#phoneConf').textContent = parsed.phone.confidence ? `conf ${parsed.phone.confidence}` : '';
+      $('#eduConf').textContent = parsed.education.confidence ? `conf ${parsed.education.confidence}` : '';
+      $('#expConf').textContent = parsed.experience.confidence ? `conf ${parsed.experience.confidence}` : '';
+      $('#skillsConf').textContent = parsed.skills.confidence ? `conf ${parsed.skills.confidence}` : '';
+
+      // inferred labels
+      $('#nameInferred').textContent = parsed.name.confidence < 0.8 && parsed.name.value ? '(inferred)' : '';
+      $('#emailInferred').textContent = parsed.email.confidence < 0.8 && parsed.email.value ? '(inferred)' : '';
+      $('#phoneInferred').textContent = parsed.phone.confidence < 0.8 && parsed.phone.value ? '(inferred)' : '';
+      $('#eduInferred').textContent = parsed.education.confidence < 0.8 && parsed.education.value ? '(inferred)' : '';
+      $('#expInferred').textContent = parsed.experience.confidence < 0.8 && parsed.experience.value ? '(inferred)' : '';
+      $('#skillsInferred').textContent = parsed.skills.confidence < 0.6 && parsed.skills.value.length ? '(inferred)' : '';
+
+      // skills chips
+      const skillsEl = $('#skills'); skillsEl.innerHTML = '';
+      if (parsed.skills.value && parsed.skills.value.length){
+        parsed.skills.value.forEach(s=>{
+          const d = document.createElement('div'); d.className='chip'; d.textContent = s; skillsEl.appendChild(d);
+        });
+      } else skillsEl.textContent = '—';
+
+      // JSON
+      const outObj = {
+        name: parsed.name.value,
+        email: parsed.email.value,
+        phone: parsed.phone.value,
+        education: parsed.education.value,
+        experience: parsed.experience.value,
+        skills: parsed.skills.value
+      };
+      jsonOut.textContent = JSON.stringify(outObj, null, 2);
+
+      // grade
+      const g = gradeParsed(parsed, jdCoverage);
+      gradeBadge.textContent = `${g.total}/10`;
+      gradeFill.style.width = `${g.percent}%`;
+      gradePercent.textContent = `${g.percent}%`;
+
+      // breakdown display
+      breakdownEl.innerHTML = '';
+      const entries = [
+        {k:'name', label:'Name (2 pts)', score: g.scores.name, present: parsed.name.value},
+        {k:'email', label:'Email (1 pt)', score: g.scores.email, present: parsed.email.value},
+        {k:'phone', label:'Phone (1 pt)', score: g.scores.phone, present: parsed.phone.value},
+        {k:'education', label:'Education (2 pts)', score: g.scores.education, present: parsed.education.value},
+        {k:'experience', label:'Experience (3 pts)', score: g.scores.experience, present: parsed.experience.value},
+        {k:'skills', label:'Skills (1 pt)', score: g.scores.skills, present: parsed.skills.value && parsed.skills.value.length}
+      ];
+      entries.forEach(e=>{
+        const div = document.createElement('div');
+        const ok = e.score > 0.4;
+        div.innerHTML = `<span style="font-weight:700">${e.label}:</span> ${ok ? `<span class="ok">+${(Math.round(e.score*100)/100)}</span>` : `<span class="bad">+0</span>`} ${e.present ? '' : '<span style="margin-left:8px;color:var(--muted)"> — missing</span>'}`;
+        breakdownEl.appendChild(div);
+      });
+
+      // JD coverage
+      jdCoverageEl.textContent = `${jdCoverage}%`;
+    }
+
+    // ---------- Suggestions generator ----------
+    function generateSuggestions(parsed, jdKeywords=[]){
+      const suggestions = [];
+      // Name
+      if (!parsed.name.value) suggestions.push('Add your full name at the top of the CV (Title Case or UPPERCASE). This improves ATS and human readability.');
+      else if (parsed.name.confidence < 0.8) suggestions.push('Move your full name to the very top (first 1–2 lines) and avoid other words on that line so the system can detect it with high confidence.');
+
+      // Contact
+      if (!parsed.email.value) suggestions.push('Include a professional email address in the header (e.g., name@example.com).');
+      if (!parsed.phone.value) suggestions.push('Include a phone number (with country code) in the contact line.');
+
+      // Education
+      if (!parsed.education.value) suggestions.push('Add your highest degree and institution (e.g., "BSc Biochemistry, University of Lagos, 2024").');
+
+      // Experience
+      if (!parsed.experience.value) suggestions.push('Add at least one work/volunteer position with company name, role, and dates (e.g., "Lab Assistant, UNILAG — 2020–2022"). Include 1–3 achievement bullets per role.');
+
+      // Skills
+      if (!parsed.skills.value.length) suggestions.push('Add a Skills section with 5–10 relevant keywords (technical and soft skills). Use canonical names like "JavaScript" instead of "JS".');
+      else if (parsed.skills.value.length < 4) suggestions.push('Add more skills (aim for 5+). Prioritize skills mentioned in the job description.');
+
+      // Formatting & ATS hygiene
+      if (!parsed.fullText || parsed.fullText.length < 80) suggestions.push('Your CV text is very short or may be an image—try a text-based PDF or DOCX. Use single-column layout and clear headings: Experience, Education, Skills.');
+
+      // JD suggestions
+      if (jdKeywords && jdKeywords.length){
+        const missing = jdKeywords.filter(k=> !parsed.skills.value.join(' ').toLowerCase().includes(k.toLowerCase()));
+        if (missing.length){
+          suggestions.push(`Job Description match: add these missing keywords to increase JD coverage: ${missing.slice(0,10).join(', ')}.`);
+        } else {
+          suggestions.push('Good job — your CV includes keywords from the Job Description.');
+        }
+      }
+      suggestions.push('Use action verbs and quantify achievements when possible (e.g., "Improved X by 30%").');
+      return suggestions;
+    }
+
+    // ---------- JD keyword extraction & matching ----------
+    function extractKeywordsFromJD(text){
+      if (!text) return [];
+      const stop = new Set(['the','and','for','with','that','this','will','your','you','ability','skills','requirements','experience','years','year','work','role','candidate','position','as','to','of','in','on','at','by','an','be','or']);
+      const tokens = (text.match(/[A-Za-z\+#\.\-]{3,}/g) || []).map(t=>t.trim()).filter(Boolean).map(t=>t.toLowerCase());
+      const uniq = [...new Set(tokens)].filter(t => !stop.has(t));
+      return uniq.slice(0,60);
+    }
+
+    function computeJdCoverage(jdKeywords, parsed){
+      if (!jdKeywords.length) return 0;
+      const skillsText = (parsed.skills.value || []).join(' ').toLowerCase() + ' ' + (parsed.fullText || '').toLowerCase();
+      let matches = 0;
+      jdKeywords.forEach(k=>{ if (skillsText.includes(k.toLowerCase())) matches++; });
+      const coverage = Math.round((matches / jdKeywords.length) * 100);
+      return coverage;
+    }
+
+    // ---------- Button handlers ----------
+    parseBtn.addEventListener('click', async ()=>{
+      if (!currentFile) { toast('Please choose a file first'); return; }
+      if (!rawText) await previewFile(currentFile);
+      const parsed = parseCV(rawText);
+      const jdKeywords = extractKeywordsFromJD(jdInput.value || '');
+      lastJDKeywords = jdKeywords;
+      const coverage = computeJdCoverage(jdKeywords, parsed);
+      displayParsedWithGrade(parsed, coverage);
+      toast('Parsed & graded');
+    });
+
+    analyzeJD.addEventListener('click', ()=>{
+      const jdKeywords = extractKeywordsFromJD(jdInput.value || '');
+      lastJDKeywords = jdKeywords;
+      if (!lastParsed) toast('Run parse first to compare JD against resume');
+      else {
+        const coverage = computeJdCoverage(jdKeywords, lastParsed);
+        displayParsedWithGrade(lastParsed, coverage);
+        toast(`JD analyzed — coverage ${coverage}%`);
+      }
+    });
+
+    improveBtn.addEventListener('click', ()=>{
+      if (!lastParsed) { toast('Parse a CV first'); return; }
+      const jdKeywords = lastJDKeywords || extractKeywordsFromJD(jdInput.value || '');
+      const suggestions = generateSuggestions(lastParsed, jdKeywords);
+      suggestionsEl.innerHTML = '';
+      suggestions.forEach(s=>{
+        const d = document.createElement('div');
+        d.style.marginBottom='8px';
+        d.innerHTML = `<div style="font-size:13px">${s}</div>`;
+        suggestionsEl.appendChild(d);
+      });
+      toast('Suggestions generated');
+    });
+
+    // copy & download
+    document.addEventListener('click', e=>{
+      const btn = e.target.closest('.copy-btn');
+      if (!btn) return;
+      const sel = btn.dataset.copy;
+      if (sel){
+        const el = document.querySelector(sel);
+        if (el) { navigator.clipboard?.writeText(el.innerText || el.textContent).then(()=>toast('Copied')); }
+      } else {
+        if (btn.id === 'copyJson') { navigator.clipboard?.writeText(jsonOut.innerText).then(()=>toast('JSON copied')); }
+        else if (btn.id === 'copyText') { navigator.clipboard?.writeText($('#rawText').innerText).then(()=>toast('Raw text copied')); }
+      }
+    });
+
+    $('#downloadJson').addEventListener('click', ()=> {
+      const text = jsonOut.innerText || '{}';
+      downloadString(text, 'application/json', 'parsed-cv.json');
+    });
+    $('#downloadCsv').addEventListener('click', ()=> {
+      try {
+        const obj = JSON.parse(jsonOut.innerText || '{}');
+        const csv = jsonToCsv(obj);
+        downloadString(csv, 'text/csv', 'parsed-cv.csv');
+      } catch(e){ toast('No parsed JSON to convert'); }
+    });
+
+    function downloadString(str, type, filename){
+      const blob = new Blob([str], {type});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 200);
+    }
+    function jsonToCsv(obj){
+      const flat = {
+        name: obj.name||'',
+        email: obj.email||'',
+        phone: obj.phone||'',
+        education: obj.education||'',
+        experience: obj.experience||'',
+        skills: Array.isArray(obj.skills)? obj.skills.join('; ') : obj.skills || ''
+      };
+      const keys = Object.keys(flat);
+      const rows = [keys.join(','), keys.map(k=>`"${String(flat[k]).replace(/"/g,'""')}"`).join(',')];
+      return rows.join('\n');
+    }
+
+    // copy json button
+    $('#copyJson')?.addEventListener('click', ()=>{ navigator.clipboard?.writeText(jsonOut.innerText).then(()=>toast('JSON copied')) });
+
+    // small helpers
+    function resetUIFields(){
+      $('#name').textContent = '—';
+      $('#email').textContent = '—';
+      $('#phone').textContent = '—';
+      $('#education').textContent = '—';
+      $('#experience').textContent = '—';
+      $('#skills').textContent = '—';
+      gradeBadge.textContent = '0/10';
+      gradeFill.style.width = '0%';
+      gradePercent.textContent = '0%';
+      breakdownEl.innerHTML = '';
+      suggestionsEl.innerHTML = '(Run suggestions after parsing)';
+      jsonOut.textContent = '{ }';
+      jdCoverageEl.textContent = '0%';
+    }
+
+    // init
+    (function init(){
+      resetUIFields();
+    })();
+  </script>
+</body>
+</html>
